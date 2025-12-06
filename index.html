@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <base target="_top">
+    <meta charset="UTF-8" />
+    <title>Hệ thống nhắc hạn văn bản - Đảng ủy</title>
+
+    <!-- Font + Icon -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+
+    <!-- Tailwind CDN cho giao diện hiện đại -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js cho biểu đồ thống kê -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <style>
+      /* Font tổng thể */
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter",
+          sans-serif;
+        background: #f3f4f6;
+      }
+
+      /* Modal hiển thị/ẩn */
+      .modal-active {
+        display: flex !important;
+      }
+
+      /* Scrollbar gọn */
+      .custom-scroll::-webkit-scrollbar {
+        width: 6px;
+      }
+      .custom-scroll::-webkit-scrollbar-track {
+        background: #f1f1f1;
+      }
+      .custom-scroll::-webkit-scrollbar-thumb {
+        background: #c7c7c7;
+        border-radius: 3px;
+      }
+
+      /* Dropdown multi-select (CC) */
+      .multiselect-dropdown {
+        position: relative;
+        width: 100%;
+      }
+      .multiselect-btn {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        padding: 0.5rem;
+        border: 1px solid #e5e7eb;
+        border-radius: 0.375rem;
+        background: white;
+        cursor: pointer;
+      }
+      .multiselect-content {
+        display: none;
+        position: absolute;
+        z-index: 50;
+        width: 100%;
+        max-height: 220px;
+        overflow-y: auto;
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 0.375rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        margin-top: 4px;
+      }
+      .multiselect-content.show {
+        display: block;
+      }
+      .multiselect-item {
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+      }
+      .multiselect-item:hover {
+        background-color: #f3f4f6;
+      }
+
+      /* Toast báo copy Zalo */
+      #toast {
+        visibility: hidden;
+        min-width: 260px;
+        margin-left: -130px;
+        background-color: #111827;
+        color: #fff;
+        text-align: center;
+        border-radius: 8px;
+        padding: 12px 18px;
+        position: fixed;
+        z-index: 999;
+        left: 50%;
+        bottom: 30px;
+        font-size: 14px;
+      }
+      #toast.show {
+        visibility: visible;
+        animation: fadein 0.3s, fadeout 0.3s 2.4s;
+      }
+      @keyframes fadein {
+        from {
+          bottom: 0;
+          opacity: 0;
+        }
+        to {
+          bottom: 30px;
+          opacity: 1;
+        }
+      }
+      @keyframes fadeout {
+        from {
+          bottom: 30px;
+          opacity: 1;
+        }
+        to {
+          bottom: 0;
+          opacity: 0;
+        }
+      }
+    </style>
+  </head>
+
+  <body class="text-gray-800 bg-gray-100 min-h-screen">
+    <!-- THANH TIÊU ĐỀ TRÊN CÙNG: phong cách ngành Đảng -->
+    <nav
+      class="bg-gradient-to-r from-red-700 via-red-600 to-yellow-500 text-white shadow-lg sticky top-0 z-50"
+    >
+      <div
+        class="w-full max-w-[1600px] mx-auto px-6 py-3 flex justify-between items-center"
+      >
+        <div class="flex items-center gap-3">
+          <div
+            class="w-11 h-11 rounded-full bg-red-800/80 flex items-center justify-center shadow-md"
+          >
+            <i class="fa-solid fa-flag text-yellow-300 text-xl"></i>
+          </div>
+          <div>
+            <!-- Dòng cơ quan, đơn vị -->
+            <p
+              id="orgNameLabel"
+              class="text-[11px] font-semibold uppercase tracking-wide text-yellow-100"
+            >
+              ĐẢNG ỦY / UBND ĐƠN VỊ
+            </p>
+            <!-- Tiêu đề chính hệ thống -->
+            <h1 id="mainTitleLabel" class="text-xl font-bold">
+              HỆ THỐNG NHẮC HẠN VĂN BẢN
+            </h1>
+            <p class="text-[11px] text-yellow-100/90">
+              Phần mềm nội bộ hỗ trợ lãnh đạo, cán bộ theo dõi tiến độ chỉ đạo
+              văn bản
+            </p>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button
+            onclick="exportExcel()"
+            class="bg-emerald-500 hover:bg-emerald-600 px-3 py-2 rounded text-sm font-bold flex items-center shadow"
+          >
+            <i class="fa-solid fa-file-excel mr-2"></i> Xuất Excel
+          </button>
+          <button
+            id="btnScan"
+            onclick="scanEmail()"
+            class="bg-red-500/90 hover:bg-red-400 border border-red-200 px-3 py-2 rounded text-sm font-bold flex items-center shadow"
+          >
+            <i class="fa-solid fa-paper-plane mr-2"></i> Gửi mail nhắc
+          </button>
+          <button
+            onclick="openModal()"
+            class="bg-white text-red-700 hover:bg-gray-100 px-4 py-2 rounded text-sm font-bold flex items-center shadow"
+          >
+            <i class="fa-solid fa-plus mr-2"></i> Thêm việc
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- KHUNG CHÍNH -->
+    <div class="w-full max-w-[1600px] mx-auto px-6 py-6 flex gap-4">
+      <!-- THANH BÊN TRÁI -->
+      <aside class="hidden md:block w-60 shrink-0">
+        <div
+          class="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden h-full flex flex-col"
+        >
+          <div class="px-4 py-4 border-b flex items-center gap-3">
+            <div
+              class="w-9 h-9 rounded-full bg-red-50 flex items-center justify-center"
+            >
+              <i class="fa-solid fa-file-signature text-red-600"></i>
+            </div>
+            <div>
+              <p class="text-[10px] text-gray-400 uppercase font-semibold">
+                HỆ THỐNG
+              </p>
+              <p
+                id="sideTitleLabel"
+                class="text-sm font-bold text-gray-800 uppercase"
+              >
+                NHẮC HẠN VĂN BẢN
+              </p>
+            </div>
+          </div>
+
+          <nav class="p-2 text-sm flex-1">
+            <button
+              id="navTasks"
+              onclick="switchView('tasks')"
+              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg mb-1 bg-red-50 text-red-700 font-semibold"
+            >
+              <i class="fa-solid fa-list-check text-xs"></i> Danh sách công việc
+            </button>
+            <button
+              id="navCalendar"
+              onclick="switchView('calendar')"
+              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-50 text-gray-600 mb-1"
+            >
+              <i class="fa-solid fa-calendar-days text-xs"></i> Lịch công tác
+            </button>
+            <button
+              id="navReport"
+              onclick="switchView('report')"
+              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-50 text-gray-600 mb-1"
+            >
+              <i class="fa-solid fa-chart-column text-xs"></i> Báo cáo thống kê
+            </button>
+            <button
+              id="navConfig"
+              onclick="switchView('config')"
+              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-50 text-gray-600"
+            >
+              <i class="fa-solid fa-gear text-xs"></i> Cấu hình hệ thống
+            </button>
+          </nav>
+
+          <div class="px-4 py-3 border-t text-[11px] text-gray-400 leading-4">
+            <span id="sideOrgLabel" class="font-semibold"
+              >ĐẢNG ỦY / UBND ĐƠN VỊ</span
+            ><br />
+            Hệ thống nhắc hạn văn bản nội bộ
+            <br />
+            <span class="italic text-gray-400"
+              >Tác giả: quocdatd516@gmail.com</span
+            >
+          </div>
+        </div>
+      </aside>
+
+      <!-- NỘI DUNG CHÍNH (BÊN PHẢI) -->
+      <div class="flex-1 space-y-6">
+        <!-- Tiêu đề trang & ghi chú màu -->
+        <div
+          class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div>
+            <h2 class="text-xl font-bold text-gray-800">
+              Quản lý công việc / Nhắc hạn văn bản
+            </h2>
+            <p id="todayLabel" class="text-xs text-gray-500">
+              <!-- JS render ngày hiện tại -->
+            </p>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-gray-500">
+            <i class="fa-solid fa-bell text-base text-amber-400"></i>
+            <span
+              >Gần hết hạn hiển thị vàng, quá hạn hiển thị đỏ để lãnh đạo dễ
+              theo dõi.</span
+            >
+          </div>
+        </div>
+
+        <!-- Ô THỐNG KÊ NHANH -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-200 flex items-center gap-3"
+          >
+            <div
+              class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center"
+            >
+              <i class="fa-solid fa-layer-group text-red-500"></i>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold text-gray-500 uppercase">
+                Tổng số công việc
+              </p>
+              <p id="statTotal" class="text-2xl font-bold text-gray-900">0</p>
+            </div>
+          </div>
+
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-200 flex items-center gap-3"
+          >
+            <div
+              class="w-10 h-10 rounded-full bg-sky-50 flex items-center justify-center"
+            >
+              <i class="fa-solid fa-spinner text-sky-500"></i>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold text-gray-500 uppercase">
+                Đang xử lý
+              </p>
+              <p id="statDoing" class="text-2xl font-bold text-sky-600">0</p>
+            </div>
+          </div>
+
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-200 flex items-center gap-3"
+          >
+            <div
+              class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center"
+            >
+              <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold text-gray-500 uppercase">
+                Quá hạn
+              </p>
+              <p id="statPending" class="text-2xl font-bold text-rose-600">0</p>
+            </div>
+          </div>
+
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-200 flex items-center gap-3"
+          >
+            <div
+              class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center"
+            >
+              <i class="fa-solid fa-check-circle text-emerald-500"></i>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold text-gray-500 uppercase">
+                Hoàn thành
+              </p>
+              <p id="statDone" class="text-2xl font-bold text-emerald-600">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== VIEW: DANH SÁCH CÔNG VIỆC ========== -->
+        <div id="viewTasks" class="space-y-4">
+          <!-- Bộ lọc -->
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-200 space-y-3"
+          >
+            <div
+              class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+            >
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-filter text-red-600"></i>
+                <h3 class="font-bold text-gray-700 text-sm">
+                  Bộ lọc &amp; Tìm kiếm
+                </h3>
+              </div>
+              <div class="text-xs text-gray-400">
+                Lọc theo tên việc, số văn bản, cơ quan, người phụ trách, trạng
+                thái, khoảng thời gian...
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+              <div>
+                <label class="text-[11px] font-bold text-gray-500"
+                  >Từ khóa</label
+                >
+                <input
+                  type="text"
+                  id="filterKeyword"
+                  placeholder="Tên việc / số VB / cơ quan / người nhận..."
+                  class="w-full mt-1 p-2 border rounded text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label class="text-[11px] font-bold text-gray-500"
+                  >Từ ngày</label
+                >
+                <input
+                  type="date"
+                  id="filterStart"
+                  class="w-full mt-1 p-2 border rounded text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label class="text-[11px] font-bold text-gray-500"
+                  >Đến ngày</label
+                >
+                <input
+                  type="date"
+                  id="filterEnd"
+                  class="w-full mt-1 p-2 border rounded text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label class="text-[11px] font-bold text-gray-500"
+                  >Nhân viên</label
+                >
+                <select
+                  id="filterAssignee"
+                  class="w-full mt-1 p-2 border rounded text-sm bg-white outline-none"
+                >
+                  <option value="ALL">-- Tất cả nhân viên --</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[11px] font-bold text-gray-500"
+                  >Trạng thái</label
+                >
+                <select
+                  id="filterStatus"
+                  class="w-full mt-1 p-2 border rounded text-sm bg-white outline-none"
+                >
+                  <option value="ALL">-- Tất cả --</option>
+                  <option value="DOING">Đang xử lý</option>
+                  <option value="DONE">Hoàn thành</option>
+                  <option value="LATE">Quá hạn</option>
+                  <option value="URGENT">Gần hết hạn (≤ 2 ngày)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex justify-end gap-2">
+              <button
+                onclick="applyFilter()"
+                class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-sm font-bold shadow"
+              >
+                Lọc
+              </button>
+              <button
+                onclick="resetFilter()"
+                class="bg-gray-200 hover:bg-gray-300 text-gray-600 px-3 py-2 rounded text-sm font-bold shadow"
+                title="Xóa bộ lọc"
+              >
+                <i class="fa-solid fa-rotate-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bảng công việc -->
+          <div
+            class="bg-white rounded-lg shadow overflow-hidden min-h-[560px] flex flex-col"
+          >
+            <div class="flex-1 max-h-[75vh] overflow-y-auto custom-scroll">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-gray-100">
+                  <tr>
+                    <th
+                      class="p-3 text-[11px] font-bold text-gray-500 w-12 text-center"
+                    >
+                      STT
+                    </th>
+                    <th class="p-3 text-[11px] font-bold text-gray-500">
+                      SỐ VB
+                    </th>
+                    <th class="p-3 text-[11px] font-bold text-gray-500">
+                      CƠ QUAN
+                    </th>
+                    <th class="p-3 text-[11px] font-bold text-gray-500">
+                      CÔNG VIỆC
+                    </th>
+                    <th class="p-3 text-[11px] font-bold text-gray-500">
+                      NGƯỜI PHỤ TRÁCH
+                    </th>
+                    <th class="p-3 text-[11px] font-bold text-gray-500">
+                      HẠN XỬ LÝ
+                    </th>
+                    <th
+                      class="p-3 text-[11px] font-bold text-gray-500 text-center"
+                    >
+                      TRẠNG THÁI
+                    </th>
+                    <th
+                      class="p-3 text-[11px] font-bold text-gray-500 text-right w-52"
+                    >
+                      THAO TÁC
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="list" class="divide-y divide-gray-100">
+                  <!-- JS render tại đây -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== VIEW: LỊCH CÔNG TÁC ========== -->
+        <div id="viewCalendar" class="space-y-4 hidden">
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          >
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-calendar-days text-red-600"></i>
+              <div>
+                <h3 class="font-bold text-gray-700 text-sm">
+                  Lịch công tác theo hạn xử lý
+                </h3>
+                <p class="text-xs text-gray-400">
+                  Nhóm công việc theo ngày trong tháng, phục vụ họp giao ban,
+                  giao việc.
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 text-sm">
+              <button
+                onclick="changeMonth(-1)"
+                class="px-2 py-1 rounded border border-gray-200 hover:bg-gray-100"
+              >
+                <i class="fa-solid fa-chevron-left"></i>
+              </button>
+              <span
+                id="calendarMonthLabel"
+                class="font-semibold text-gray-700 min-w-[110px] text-center"
+                >Tháng</span
+              >
+              <button
+                onclick="changeMonth(1)"
+                class="px-2 py-1 rounded border border-gray-200 hover:bg-gray-100"
+              >
+                <i class="fa-solid fa-chevron-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <div
+            class="bg-white rounded-lg shadow border border-gray-200 max-h-[520px] overflow-y-auto custom-scroll"
+          >
+            <div id="calendarList" class="divide-y divide-gray-100">
+              <!-- JS render lịch tại đây -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== VIEW: BÁO CÁO THỐNG KÊ ========== -->
+        <div id="viewReport" class="space-y-4 hidden">
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-200 space-y-4"
+          >
+            <div
+              class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+            >
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-chart-pie text-red-600"></i>
+                <div>
+                  <h3 class="font-bold text-gray-700 text-sm">
+                    Báo cáo thống kê
+                  </h3>
+                  <p class="text-xs text-gray-400">
+                    Xem tổng quan tình trạng công việc theo cá nhân, bộ phận.
+                  </p>
+                </div>
+              </div>
+              <div
+                class="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs"
+              >
+                <span class="font-semibold text-gray-600">Phạm vi:</span>
+                <select
+                  id="reportScope"
+                  class="border rounded px-2 py-1 bg-white outline-none"
+                >
+                  <option value="ALL">Toàn bộ hệ thống</option>
+                  <option value="ASSIGNEE">Theo nhân viên</option>
+                  <option value="DEPT">Theo phòng (chức vụ)</option>
+                </select>
+                <select
+                  id="reportFilter"
+                  class="border rounded px-2 py-1 bg-white outline-none hidden"
+                ></select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div class="bg-gray-50 rounded-lg px-3 py-2">
+                <p
+                  class="text-[10px] font-bold text-gray-500 uppercase tracking-wide"
+                >
+                  Tổng công việc
+                </p>
+                <p id="reportTotalTasks" class="text-xl font-bold text-gray-800">
+                  0
+                </p>
+              </div>
+              <div class="bg-gray-50 rounded-lg px-3 py-2">
+                <p
+                  class="text-[10px] font-bold text-gray-500 uppercase tracking-wide"
+                >
+                  Hoàn thành
+                </p>
+                <p id="reportDone" class="text-xl font-bold text-emerald-600">
+                  0
+                </p>
+              </div>
+              <div class="bg-gray-50 rounded-lg px-3 py-2">
+                <p
+                  class="text-[10px] font-bold text-gray-500 uppercase tracking-wide"
+                >
+                  Quá hạn + Gần hết hạn
+                </p>
+                <p id="reportWarning" class="text-xl font-bold text-rose-600">
+                  0
+                </p>
+              </div>
+            </div>
+
+            <div
+              class="bg-white rounded-lg border border-gray-100 p-3 h-64 relative"
+            >
+              <canvas
+                id="statusChart"
+                class="w-full h-full"
+                aria-label="Biểu đồ trạng thái công việc"
+              ></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== VIEW: CẤU HÌNH HỆ THỐNG ========== -->
+        <div id="viewConfig" class="space-y-4 hidden">
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-200 max-h-[580px] overflow-y-auto custom-scroll"
+          >
+            <div class="flex items-center gap-2 mb-4">
+              <i class="fa-solid fa-gear text-red-600"></i>
+              <div>
+                <h3 class="font-bold text-gray-700 text-sm">
+                  Cấu hình hệ thống
+                </h3>
+                <p class="text-xs text-gray-400">
+                  Ghi thông tin đơn vị, tiêu đề, số ngày nhắc trước hạn, chế độ
+                  email tự động.
+                </p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="text-[11px] font-bold text-gray-500"
+                  >Tên đơn vị</label
+                >
+                <input
+                  id="cfgOrgName"
+                  type="text"
+                  class="w-full mt-1 p-2 border rounded text-sm outline-none"
+                  placeholder="VD: ĐẢNG ỦY / UBND XÃ A"
+                />
+              </div>
+              <div>
+                <label class="text-[11px] font-bold text-gray-500"
+                  >Tiêu đề hệ thống</label
+                >
+                <input
+                  id="cfgSystemTitle"
+                  type="text"
+                  class="w-full mt-1 p-2 border rounded text-sm outline-none"
+                  placeholder="VD: HỆ THỐNG NHẮC HẠN VĂN BẢN"
+                />
+              </div>
+              <div>
+                <label class="text-[11px] font-bold text-gray-500"
+                  >Số ngày nhắc trước hạn</label
+                >
+                <input
+                  id="cfgRemindDays"
+                  type="number"
+                  min="1"
+                  class="w-full mt-1 p-2 border rounded text-sm outline-none"
+                />
+                <p class="text-[11px] text-gray-400 mt-1">
+                  Ví dụ: 2 ngày trước hạn hệ thống sẽ gửi email nhắc tự động.
+                </p>
+              </div>
+              <div class="flex items-center gap-2 mt-5">
+                <input
+                  id="cfgAutoEmail"
+                  type="checkbox"
+                  class="w-4 h-4 text-red-600 border-gray-300 rounded"
+                />
+                <label for="cfgAutoEmail" class="text-sm text-gray-700"
+                  >Bật chế độ gửi email nhắc việc</label
+                >
+              </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-2">
+              <button
+                onclick="loadConfig()"
+                class="px-4 py-2 text-gray-500 hover:bg-gray-100 rounded text-sm font-semibold"
+              >
+                Hoàn tác
+              </button>
+              <button
+                onclick="saveConfigClick()"
+                class="px-6 py-2 bg-red-600 text-white font-bold rounded text-sm hover:bg-red-700 shadow"
+              >
+                Lưu cấu hình
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL THÊM / SỬA CÔNG VIỆC -->
+    <div
+      id="modal"
+      class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50"
+    >
+      <div
+        class="bg-white rounded-xl shadow-2xl w-full max-w-xl p-6 m-4 max-h-[90vh] overflow-y-auto custom-scroll"
+      >
+        <h3
+          id="modalTitle"
+          class="text-xl font-bold mb-4 text-gray-800 uppercase"
+        >
+          Thông tin công việc
+        </h3>
+        <input type="hidden" id="inpId" />
+
+        <div class="space-y-4">
+          <div>
+            <label class="text-[11px] font-bold text-gray-500"
+              >Tên công việc (*)</label
+            >
+            <input
+              id="inpName"
+              type="text"
+              class="w-full mt-1 p-2 border rounded focus:ring-2 focus:ring-red-500 outline-none"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-[11px] font-bold text-gray-500"
+                >Số văn bản</label
+              >
+              <input
+                id="inpSoVB"
+                type="text"
+                class="w-full mt-1 p-2 border rounded outline-none"
+              />
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-gray-500"
+                >Cơ quan ban hành</label
+              >
+              <input
+                id="inpCoQuan"
+                type="text"
+                class="w-full mt-1 p-2 border rounded outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- Người chịu trách nhiệm -->
+          <div class="p-3 bg-red-50 rounded border border-red-100">
+            <label
+              class="text-[11px] font-bold text-red-700 uppercase tracking-wide"
+              >1. Người chịu trách nhiệm (*)</label
+            >
+            <select
+              id="inpSelectEmp"
+              onchange="autoFillInfo()"
+              class="w-full mt-2 p-2 border rounded bg-white outline-none focus:ring-2 focus:ring-red-500 text-gray-700"
+            >
+              <option value="">-- Chọn người làm --</option>
+            </select>
+            <input type="hidden" id="inpPhone" />
+            <input
+              id="inpEmail"
+              type="email"
+              readonly
+              class="w-full mt-2 p-2 border rounded bg-gray-100 text-gray-500 text-sm outline-none"
+              placeholder="Email sẽ tự điền theo danh sách nhân viên"
+            />
+          </div>
+
+          <!-- Hạn chót -->
+          <div>
+            <label class="text-[11px] font-bold text-gray-500"
+              >Hạn chót (*)</label
+            >
+            <input
+              id="inpDeadline"
+              type="date"
+              class="w-full mt-1 p-2 border rounded outline-none"
+            />
+          </div>
+
+          <!-- CC -->
+          <div class="p-3 bg-gray-50 rounded border border-gray-200">
+            <label
+              class="text-[11px] font-bold text-gray-600 uppercase mb-2 block"
+            >
+              2. Gửi kèm (CC):
+            </label>
+            <div class="multiselect-dropdown">
+              <div class="multiselect-btn" onclick="toggleCCMenu()">
+                <span
+                  id="ccLabel"
+                  class="text-sm text-gray-500 italic truncate"
+                  >-- Chọn người để CC --</span
+                >
+                <i
+                  class="fa-solid fa-chevron-down text-gray-400 text-xs ml-2"
+                ></i>
+              </div>
+              <div
+                id="ccDropdownContent"
+                class="multiselect-content custom-scroll"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex justify-end gap-3">
+          <button
+            onclick="toggleModal(false)"
+            class="px-4 py-2 text-gray-500 hover:bg-gray-100 rounded font-semibold"
+          >
+            Hủy
+          </button>
+          <button
+            onclick="saveTask()"
+            class="px-6 py-2 bg-red-600 text-white font-bold rounded hover:bg-red-700 shadow"
+          >
+            Lưu lại
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast copy Zalo -->
+    <div id="toast">✅ Đã copy nội dung. Hãy dán (Ctrl+V) vào Zalo.</div>
+
+    <!-- ======================= JAVASCRIPT ỨNG DỤNG ======================= -->
+    <script>
+      // DỮ LIỆU TOÀN CỤC (client)
+      let globalTasks = []; // danh sách việc lấy từ Sheet
+      let globalEmployees = []; // danh sách nhân viên
+      let currentFilteredTasks = []; // danh sách đang lọc
+      let calendarMonth, calendarYear;
+      let empMap = {};
+      let statusChart = null;
+      let reportData = { tasks: [] };
+
+      // CẤU HÌNH API GOOGLE APPS SCRIPT (chạy từ GitHub / hosting tĩnh)
+      const API_BASE_URL =
+        "https://script.google.com/macros/s/AKfycbyUo-sS4Q2Y1UHwX79oPfnrZn4wBk9IqkfxJo8OuEC6Yn-fxKVlN-5BheowBKUcHEQn3g/exec";
+
+      async function apiGet(action, extraParams = {}) {
+        const url = new URL(API_BASE_URL);
+        if (action) url.searchParams.set("action", action);
+        Object.entries(extraParams || {}).forEach(([k, v]) => {
+          if (v !== undefined && v !== null) {
+            url.searchParams.set(k, v);
+          }
+        });
+        const res = await fetch(url.toString());
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status + " khi gọi " + action);
+        }
+        return res.json();
+      }
+
+      async function apiPost(action, payload = {}) {
+        const body = Object.assign({ action }, payload || {});
+        const res = await fetch(API_BASE_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status + " khi gọi " + action);
+        }
+        try {
+          return await res.json();
+        } catch (e) {
+          return {};
+        }
+      }
+
+      // Khởi động khi trang load
+      window.onload = function () {
+        renderToday();
+        switchView("tasks");
+        loadConfig();
+        loadData();
+      };
+
+      // In ngày hôm nay: "Hôm nay: Thứ ..., dd tháng mm, yyyy"
+      function renderToday() {
+        const el = document.getElementById("todayLabel");
+        if (!el) return;
+        const today = new Date();
+        const formatter = new Intl.DateTimeFormat("vi-VN", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        });
+        el.textContent = "Hôm nay: " + formatter.format(today);
+        calendarMonth = today.getMonth();
+        calendarYear = today.getFullYear();
+      }
+
+      // ======================= CẤU HÌNH HỆ THỐNG =======================
+
+      async function loadConfig() {
+        try {
+          const cfg = await apiGet("getConfig");
+          applyConfigUI(cfg);
+        } catch (e) {
+          console.error("Lỗi tải cấu hình:", e);
+        }
+      }
+
+      function applyConfigUI(cfg) {
+        cfg = cfg || {};
+
+        const org = cfg.orgName || "ĐẢNG ỦY / UBND ĐƠN VỊ";
+        const title =
+          cfg.systemTitle || "HỆ THỐNG THEO DÕI, NHẮC HẠN VĂN BẢN CHỈ ĐẠO";
+
+        document.getElementById("orgNameLabel").textContent = org;
+        document.getElementById("mainTitleLabel").textContent = title;
+        document.getElementById("sideOrgLabel").textContent = org;
+        document.getElementById("sideTitleLabel").textContent = title;
+
+        document.getElementById("cfgOrgName").value = org;
+        document.getElementById("cfgSystemTitle").value = title;
+        document.getElementById("cfgRemindDays").value = cfg.remindDays || 2;
+        document.getElementById("cfgAutoEmail").checked =
+          cfg.autoEmail !== false;
+      }
+
+      async function saveConfigClick() {
+        const cfg = {
+          orgName: document.getElementById("cfgOrgName").value.trim(),
+          systemTitle: document
+            .getElementById("cfgSystemTitle")
+            .value.trim(),
+          remindDays:
+            parseInt(document.getElementById("cfgRemindDays").value, 10) || 2,
+          autoEmail: document.getElementById("cfgAutoEmail").checked,
+        };
+
+        try {
+          const res = await apiPost("saveConfig", { cfg });
+          applyConfigUI(res && Object.keys(res).length ? res : cfg);
+          alert("Đã lưu cấu hình.");
+        } catch (e) {
+          console.error("Lỗi lưu cấu hình:", e);
+          alert("Lỗi lưu cấu hình: " + e.message);
+        }
+      }
+
+      // ======================= LẤY DỮ LIỆU TỪ SERVER =======================
+
+      async function loadData() {
+        try {
+          const [tasks, employees] = await Promise.all([
+            apiGet("getTasks"),
+            apiGet("getEmployees"),
+          ]);
+          renderTasks(tasks);
+          renderEmployees(employees);
+        } catch (e) {
+          console.error("Lỗi tải dữ liệu:", e);
+          document.getElementById("list").innerHTML =
+            '<tr><td colspan="8" class="text-center p-8 text-red-500">Lỗi tải dữ liệu: ' +
+            e.message +
+            "</td></tr>";
+        }
+      }
+
+      // ======================= NHÂN VIÊN =======================
+
+      function renderEmployees(emps) {
+        globalEmployees = emps || [];
+        empMap = {};
+
+        const selectEmp = document.getElementById("inpSelectEmp");
+        const filterSelect = document.getElementById("filterAssignee");
+        const ccContent = document.getElementById("ccDropdownContent");
+
+        // Reset
+        selectEmp.innerHTML = '<option value="">-- Chọn người làm --</option>';
+        filterSelect.innerHTML =
+          '<option value="ALL">-- Tất cả nhân viên --</option>';
+        ccContent.innerHTML = "";
+
+        if (!emps || emps.length === 0) {
+          renderReport(globalTasks);
+          return;
+        }
+
+        emps.forEach((emp, index) => {
+          const name = emp[0];
+          const dept = emp[1] || "";
+          const email = emp[2] || "";
+          const phone = emp[3] || "";
+
+          empMap[name] = { dept: dept };
+
+          // Combo chọn người làm
+          const opt = document.createElement("option");
+          opt.value = name;
+          opt.textContent = name + (dept ? " - " + dept : "");
+          opt.dataset.email = email;
+          opt.dataset.phone = phone;
+          selectEmp.appendChild(opt);
+
+          // Combo lọc theo nhân viên
+          const optFilter = document.createElement("option");
+          optFilter.value = name;
+          optFilter.textContent = name;
+          filterSelect.appendChild(optFilter);
+
+          // Checkbox CC
+          const item = document.createElement("div");
+          item.className = "multiselect-item";
+          item.innerHTML = `
+          <input type="checkbox"
+                 id="cc_cb_${index}"
+                 value="${email}"
+                 data-name="${name}"
+                 class="w-4 h-4 text-red-600 rounded border-gray-300 cc-checkbox mr-2"
+                 onchange="updateCCLabel()">
+          <label for="cc_cb_${index}"
+                 class="text-sm text-gray-700 cursor-pointer w-full select-none">
+            <span class="font-semibold">${name}</span>
+            ${
+              dept
+                ? `<span class="text-xs text-gray-400"> (${dept})</span>`
+                : ""
+            }
+          </label>
+        `;
+          ccContent.appendChild(item);
+        });
+
+        renderReport(globalTasks);
+      }
+
+      // Tự điền email, điện thoại theo người chịu trách nhiệm
+      function autoFillInfo() {
+        const select = document.getElementById("inpSelectEmp");
+        const emailInput = document.getElementById("inpEmail");
+        const phoneInput = document.getElementById("inpPhone");
+        const option = select.options[select.selectedIndex];
+
+        if (option && option.value) {
+          emailInput.value = option.dataset.email || "";
+          phoneInput.value = option.dataset.phone || "";
+        } else {
+          emailInput.value = "";
+          phoneInput.value = "";
+        }
+      }
+
+      // ======================= CÔNG VIỆC: RENDER & SẮP XẾP =======================
+
+      // Hàm sắp xếp ưu tiên:
+      // 1. Quá hạn
+      // 2. Gần hết hạn (≤ 2 ngày)
+      // 3. Đang xử lý bình thường
+      // 4. Đã xong
+      function sortTasks(tasks) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const msPerDay = 1000 * 60 * 60 * 24;
+
+        function rank(t) {
+          const d = t.deadline ? new Date(t.deadline) : null;
+          if (d) d.setHours(0, 0, 0, 0);
+          const days = d ? Math.ceil((d - today) / msPerDay) : null;
+
+          let group;
+          if (t.status === "Đã xong") group = 3;
+          else if (days !== null && days < 0) group = 0;
+          else if (days !== null && days <= 2) group = 1;
+          else group = 2;
+
+          const time = d ? d.getTime() : 9999999999999;
+          return { group, time };
+        }
+
+        return (tasks || [])
+          .slice()
+          .sort((a, b) => {
+            const ra = rank(a);
+            const rb = rank(b);
+            if (ra.group !== rb.group) return ra.group - rb.group;
+            if (ra.time !== rb.time) return ra.time - rb.time;
+            return (a.name || "").localeCompare(b.name || "");
+          });
+      }
+
+      function renderTasks(data) {
+        globalTasks = data || [];
+        currentFilteredTasks = globalTasks;
+        renderTableUI(globalTasks);
+        renderCalendar(globalTasks);
+        renderReport(globalTasks);
+      }
+
+      // Vẽ bảng công việc
+      function renderTableUI(data) {
+        const sorted = sortTasks(data || []);
+        currentFilteredTasks = sorted;
+
+        const list = document.getElementById("list");
+        let html = "";
+        let doing = 0,
+          pending = 0,
+          done = 0;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        if (!sorted || sorted.length === 0) {
+          list.innerHTML =
+            '<tr><td colspan="8" class="text-center p-8 text-gray-400">Chưa có công việc nào.</td></tr>';
+          updateStats(0, 0, 0, 0);
+          return;
+        }
+
+        sorted.forEach((t, idx) => {
+          const d = t.deadline ? new Date(t.deadline) : null;
+          if (d) d.setHours(0, 0, 0, 0);
+          const days = d
+            ? Math.ceil((d - today) / (1000 * 60 * 60 * 24))
+            : null;
+
+          let badgeClass = "";
+          let statusText = "";
+
+          if (t.status === "Đã xong") {
+            done++;
+            badgeClass = "bg-emerald-100 text-emerald-700";
+            statusText = "Hoàn thành";
+          } else {
+            if (days !== null && days < 0) {
+              pending++;
+              badgeClass = "bg-rose-100 text-rose-700";
+              statusText = "Quá hạn";
+            } else {
+              doing++;
+              if (days !== null && days <= 2) {
+                badgeClass = "bg-amber-100 text-amber-700";
+                statusText = `Gần hết hạn (${days} ngày)`;
+              } else {
+                badgeClass = "bg-sky-100 text-sky-700";
+                statusText = "Đang xử lý";
+              }
+            }
+          }
+
+          const ccDisplay = t.cc
+            ? `<div class="text-xs text-gray-400 mt-1 truncate max-w-xs" title="${t.cc}">
+                 <i class="fa-solid fa-copy mr-1"></i>CC: ${t.cc}
+               </div>`
+            : "";
+
+          const zaloBtn =
+            t.status === "Đã xong"
+              ? ""
+              : `<button onclick="sendZaloById('${t.id}')"
+                   class="text-blue-500 hover:bg-blue-100 p-2 rounded transition"
+                   title="Copy & mở Zalo">
+                 <i class="fa-solid fa-comment-dots text-lg"></i>
+               </button>`;
+
+          html += `
+          <tr class="hover:bg-gray-50 border-b last:border-0">
+            <td class="p-3 text-center text-sm text-gray-500">${idx + 1}</td>
+            <td class="p-3 text-sm text-gray-700">${t.soVB || ""}</td>
+            <td class="p-3 text-sm text-gray-700">${t.coQuan || ""}</td>
+            <td class="p-3 font-medium text-gray-900">${t.name || ""}</td>
+            <td class="p-3 text-sm text-gray-500">
+              <div class="font-bold text-gray-700">${t.assignee || ""}</div>
+              <div class="text-xs text-blue-600">${t.email || ""}</div>
+              ${ccDisplay}
+            </td>
+            <td class="p-3 text-sm text-gray-500">${t.deadline || ""}</td>
+            <td class="p-3 text-center">
+              <span class="px-3 py-1 rounded-full text-[11px] font-bold ${badgeClass}">
+                ${statusText}
+              </span>
+            </td>
+            <td class="p-3 text-right space-x-1">
+              ${zaloBtn}
+              <button onclick="editItem('${t.id}')"
+                      class="text-red-600 hover:bg-red-50 p-2 rounded transition"
+                      title="Sửa">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              ${
+                t.status !== "Đã xong"
+                  ? `<button onclick="doneTask('${t.id}')"
+                            class="text-emerald-600 hover:bg-emerald-50 p-2 rounded transition"
+                            title="Đánh dấu hoàn thành">
+                       <i class="fa-solid fa-check"></i>
+                     </button>`
+                  : ""
+              }
+              <button onclick="delTask('${t.id}')"
+                      class="text-rose-500 hover:bg-rose-50 p-2 rounded transition"
+                      title="Xóa">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </td>
+          </tr>`;
+        });
+
+        list.innerHTML = html;
+        updateStats(sorted.length, doing, pending, done);
+      }
+
+      // ======================= GỬI NHẮC QUA ZALO =======================
+
+      function sendZaloById(id) {
+        const t = globalTasks.find((x) => String(x.id) === String(id));
+        if (!t) return;
+
+        const emp = globalEmployees.find((e) => e[0] === t.assignee);
+        let phone = emp ? emp[3] || "" : "";
+
+        if (!phone) {
+          alert(
+            "Nhân viên " +
+              (t.assignee || "") +
+              " chưa có SĐT trong danh sách nhân viên!"
+          );
+          return;
+        }
+
+        phone = phone.toString().trim();
+        if (!phone.startsWith("0") && !phone.startsWith("84")) {
+          phone = "0" + phone;
+        }
+
+        const msgLines = [
+          "[NHẮC VIỆC VĂN BẢN]",
+          t.assignee ? "Kính gửi: " + t.assignee : "",
+          "Văn bản / nhiệm vụ: " + (t.name || ""),
+          t.soVB ? "Số văn bản: " + t.soVB : "",
+          t.coQuan ? "Cơ quan ban hành: " + t.coQuan : "",
+          t.deadline ? "Hạn xử lý: " + t.deadline : "",
+          "",
+          "Văn bản / nhiệm vụ sắp đến hạn (hoặc đã quá hạn), đề nghị đồng chí xử lý kịp thời. Trân trọng!",
+        ].filter(Boolean);
+
+        const msg = msgLines.join("\n");
+
+        if (!navigator.clipboard) {
+          alert(
+            "Trình duyệt không hỗ trợ copy tự động. Anh/chị vui lòng tự copy nội dung sau:\n\n" +
+              msg
+          );
+          return;
+        }
+
+        navigator.clipboard
+          .writeText(msg)
+          .then(function () {
+            showToast();
+            const zaloUrl = "https://zalo.me/" + encodeURIComponent(phone);
+            window.open(zaloUrl, "_blank");
+          })
+          .catch(function (err) {
+            alert(
+              "Không copy được nội dung sang clipboard.\n\nAnh/chị vui lòng tự copy:\n\n" +
+                msg +
+                "\n\nLỗi chi tiết: " +
+                err
+            );
+          });
+      }
+
+      function showToast() {
+        const el = document.getElementById("toast");
+        if (!el) return;
+        el.className = "show";
+        setTimeout(function () {
+          el.className = el.className.replace("show", "");
+        }, 2700);
+      }
+
+      // ======================= THỐNG KÊ NHANH =======================
+
+      function updateStats(total, doing, pending, done) {
+        document.getElementById("statTotal").innerText = total;
+        document.getElementById("statDoing").innerText = doing;
+        document.getElementById("statPending").innerText = pending;
+        document.getElementById("statDone").innerText = done;
+
+        document.getElementById("reportTotalTasks").innerText = total;
+        document.getElementById("reportDone").innerText = done;
+        document.getElementById("reportWarning").innerText = pending;
+      }
+
+      // ======================= BỘ LỌC =======================
+
+      function applyFilter() {
+        const fKeyword = document
+          .getElementById("filterKeyword")
+          .value.trim()
+          .toLowerCase();
+        const fStart = document.getElementById("filterStart").value;
+        const fEnd = document.getElementById("filterEnd").value;
+        const fAssignee = document.getElementById("filterAssignee").value;
+        const fStatus = document.getElementById("filterStatus").value;
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const filtered = globalTasks.filter((t) => {
+          const d = t.deadline ? new Date(t.deadline) : null;
+          if (d) d.setHours(0, 0, 0, 0);
+          const days = d
+            ? Math.ceil((d - today) / (1000 * 60 * 60 * 24))
+            : null;
+
+          // Từ khóa
+          if (fKeyword) {
+            const haystack = (
+              (t.name || "") +
+              " " +
+              (t.soVB || "") +
+              " " +
+              (t.coQuan || "") +
+              " " +
+              (t.assignee || "") +
+              " " +
+              (t.email || "")
+            )
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "");
+
+            const needle = fKeyword
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "");
+
+            if (!haystack.includes(needle)) return false;
+          }
+
+          // Khoảng ngày
+          if (fStart && d && d < new Date(fStart)) return false;
+          if (fEnd && d && d > new Date(fEnd)) return false;
+
+          // Nhân viên
+          if (fAssignee !== "ALL" && t.assignee !== fAssignee) return false;
+
+          // Trạng thái
+          if (fStatus !== "ALL") {
+            if (fStatus === "DONE" && t.status !== "Đã xong") return false;
+
+            if (t.status !== "Đã xong") {
+              if (fStatus === "LATE" && !(days !== null && days < 0))
+                return false;
+              if (
+                fStatus === "URGENT" &&
+                !(days !== null && days <= 2 && days >= 0)
+              )
+                return false;
+              if (fStatus === "DOING" && !(days !== null && days >= 0))
+                return false;
+            } else if (fStatus !== "DONE") return false;
+          }
+
+          return true;
+        });
+
+        renderTableUI(filtered);
+      }
+
+      function resetFilter() {
+        document.getElementById("filterKeyword").value = "";
+        document.getElementById("filterStart").value = "";
+        document.getElementById("filterEnd").value = "";
+        document.getElementById("filterAssignee").value = "ALL";
+        document.getElementById("filterStatus").value = "ALL";
+        renderTableUI(globalTasks);
+      }
+
+      // ======================= CC MULTI SELECT =======================
+
+      function toggleCCMenu() {
+        const drop = document.getElementById("ccDropdownContent");
+        drop.classList.toggle("show");
+      }
+
+      window.onclick = function (e) {
+        if (
+          !e.target.matches(".multiselect-btn") &&
+          !e.target.closest(".multiselect-btn") &&
+          !e.target.closest(".multiselect-content")
+        ) {
+          const ds = document.getElementsByClassName("multiselect-content");
+          for (let i = 0; i < ds.length; i++) {
+            ds[i].classList.remove("show");
+          }
+        }
+      };
+
+      function updateCCLabel() {
+        const cbs = document.querySelectorAll(".cc-checkbox:checked");
+        const lbl = document.getElementById("ccLabel");
+        if (!lbl) return;
+
+        if (cbs.length === 0) {
+          lbl.innerText = "-- Chọn người để CC --";
+          lbl.classList.add("text-gray-500", "italic");
+          lbl.classList.remove("text-gray-800", "font-semibold");
+        } else {
+          const names = Array.from(cbs).map((cb) => cb.dataset.name);
+          lbl.innerText =
+            names.length <= 2
+              ? names.join(", ")
+              : "Đã chọn " + names.length + " người...";
+          lbl.classList.remove("text-gray-500", "italic");
+          lbl.classList.add("text-gray-800", "font-semibold");
+        }
+      }
+
+      // ======================= MODAL THÊM/SỬA =======================
+
+      function openModal() {
+        resetForm();
+        document.getElementById("modalTitle").innerText =
+          "Thêm công việc mới";
+        toggleModal(true);
+      }
+
+      function toggleModal(show) {
+        const m = document.getElementById("modal");
+        if (!m) return;
+        if (show) {
+          m.classList.remove("hidden");
+          m.classList.add("modal-active");
+        } else {
+          m.classList.add("hidden");
+          m.classList.remove("modal-active");
+        }
+      }
+
+      function resetForm() {
+        document.getElementById("inpId").value = "";
+        document.getElementById("inpName").value = "";
+        document.getElementById("inpSoVB").value = "";
+        document.getElementById("inpCoQuan").value = "";
+        document.getElementById("inpSelectEmp").value = "";
+        document.getElementById("inpEmail").value = "";
+        document.getElementById("inpPhone").value = "";
+        document.getElementById("inpDeadline").value = "";
+        document
+          .querySelectorAll(".cc-checkbox")
+          .forEach((cb) => (cb.checked = false));
+        updateCCLabel();
+      }
+
+      function editItem(id) {
+        const t = globalTasks.find((x) => String(x.id) === String(id));
+        if (!t) return;
+
+        document.getElementById("modalTitle").innerText =
+          "Cập nhật công việc";
+        document.getElementById("inpId").value = t.id || "";
+        document.getElementById("inpName").value = t.name || "";
+        document.getElementById("inpSoVB").value = t.soVB || "";
+        document.getElementById("inpCoQuan").value = t.coQuan || "";
+        document.getElementById("inpDeadline").value = t.deadline || "";
+        document.getElementById("inpSelectEmp").value = t.assignee || "";
+        document.getElementById("inpEmail").value = t.email || "";
+
+        const selectedCC = t.cc ? t.cc.split(",") : [];
+        document.querySelectorAll(".cc-checkbox").forEach((cb) => {
+          cb.checked = selectedCC.some((s) => s.trim() === cb.value);
+        });
+        updateCCLabel();
+        toggleModal(true);
+      }
+
+      async function saveTask() {
+        const sel = document.getElementById("inpSelectEmp");
+        const ccChecked = document.querySelectorAll(".cc-checkbox:checked");
+        const cc = Array.from(ccChecked)
+          .map((cb) => cb.value)
+          .join(",");
+
+        const t = {
+          id: document.getElementById("inpId").value,
+          name: document.getElementById("inpName").value.trim(),
+          soVB: document.getElementById("inpSoVB").value.trim(),
+          coQuan: document.getElementById("inpCoQuan").value.trim(),
+          assignee: sel.value,
+          email: document.getElementById("inpEmail").value.trim(),
+          deadline: document.getElementById("inpDeadline").value,
+          cc: cc,
+        };
+
+        if (!t.name || !t.assignee || !t.deadline) {
+          alert(
+            "Vui lòng nhập đủ: Tên công việc, Người chịu trách nhiệm, Hạn chót."
+          );
+          return;
+        }
+
+        toggleModal(false);
+        document.getElementById("list").innerHTML =
+          '<tr><td colspan="8" class="text-center p-8 text-gray-400">Đang lưu...</td></tr>';
+
+        try {
+          if (t.id) {
+            await apiPost("updateTask", { task: t });
+          } else {
+            await apiPost("addTask", { task: t });
+          }
+          await loadData();
+        } catch (e) {
+          console.error("Lỗi lưu công việc:", e);
+          alert("Lỗi lưu công việc: " + e.message);
+          // Thử tải lại dữ liệu để tránh UI bị kẹt
+          loadData();
+        }
+      }
+
+      async function doneTask(id) {
+        if (!confirm("Xác nhận đánh dấu công việc này là hoàn thành?")) return;
+        try {
+          await apiPost("completeTask", { id });
+          await loadData();
+        } catch (e) {
+          console.error("Lỗi cập nhật trạng thái:", e);
+          alert("Lỗi cập nhật trạng thái: " + e.message);
+        }
+      }
+
+      async function delTask(id) {
+        if (!confirm("Xóa công việc này?")) return;
+        try {
+          await apiPost("deleteTask", { id });
+          await loadData();
+        } catch (e) {
+          console.error("Lỗi xóa công việc:", e);
+          alert("Lỗi xóa công việc: " + e.message);
+        }
+      }
+
+      // ======================= GỬI EMAIL NHẮC =======================
+
+      async function scanEmail() {
+        const b = document.getElementById("btnScan");
+        const oldText = b.innerHTML;
+        b.innerHTML = "⏳ Đang gửi...";
+        b.disabled = true;
+
+        try {
+          const res = await apiPost("sendReminders");
+          const count =
+            res && typeof res.count === "number" ? res.count : res.count || 0;
+          alert("✅ Đã gửi " + count + " email nhắc việc!");
+        } catch (e) {
+          console.error("Lỗi gửi email:", e);
+          alert("Lỗi gửi email: " + e.message);
+        } finally {
+          b.innerHTML = oldText;
+          b.disabled = false;
+        }
+      }
+
+      // ======================= XUẤT CSV / EXCEL =======================
+
+      function exportExcel() {
+        if (!currentFilteredTasks || currentFilteredTasks.length === 0) {
+          alert("Không có dữ liệu để xuất.");
+          return;
+        }
+
+        let csv =
+          "Số văn bản,Cơ quan ban hành,Công việc,Người làm,Email,Hạn chót,Trạng thái,CC\n";
+
+        currentFilteredTasks.forEach((t) => {
+          const d = t.deadline ? new Date(t.deadline) : null;
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const days = d
+            ? Math.ceil((d - today) / (1000 * 60 * 60 * 24))
+            : null;
+
+          let st;
+          if (t.status === "Đã xong") st = "Hoàn thành";
+          else if (days !== null && days < 0) st = "Quá hạn";
+          else if (days !== null && days <= 2) st = "Gần hết hạn";
+          else st = "Đang xử lý";
+
+          const q = (x) =>
+            '"' + (x || "").toString().replace(/"/g, '""') + '"';
+
+          csv +=
+            [
+              q(t.soVB),
+              q(t.coQuan),
+              q(t.name),
+              q(t.assignee),
+              q(t.email),
+              q(t.deadline),
+              q(st),
+              q(t.cc),
+            ].join(",") + "\n";
+        });
+
+        const blob = new Blob(["\uFEFF" + csv], {
+          type: "text/csv;charset=utf-8;",
+        });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "BaoCao_NhacHanVanBan.csv";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+
+      // ======================= CHUYỂN VIEW =======================
+
+      function switchView(view) {
+        const views = {
+          tasks: document.getElementById("viewTasks"),
+          calendar: document.getElementById("viewCalendar"),
+          report: document.getElementById("viewReport"),
+          config: document.getElementById("viewConfig"),
+        };
+        const navs = {
+          tasks: document.getElementById("navTasks"),
+          calendar: document.getElementById("navCalendar"),
+          report: document.getElementById("navReport"),
+          config: document.getElementById("navConfig"),
+        };
+
+        Object.values(views).forEach((v) => v.classList.add("hidden"));
+        Object.values(navs).forEach((n) => {
+          n.classList.remove("bg-red-50", "text-red-700", "font-semibold");
+          n.classList.add("hover:bg-gray-50", "text-gray-600");
+        });
+
+        if (views[view]) views[view].classList.remove("hidden");
+        if (navs[view]) {
+          navs[view].classList.add("bg-red-50", "text-red-700", "font-semibold");
+          navs[view].classList.remove("hover:bg-gray-50", "text-gray-600");
+        }
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      // ======================= LỊCH CÔNG TÁC =======================
+
+      function changeMonth(delta) {
+        if (typeof calendarMonth !== "number") {
+          const today = new Date();
+          calendarMonth = today.getMonth();
+          calendarYear = today.getFullYear();
+        }
+        calendarMonth += delta;
+        if (calendarMonth < 0) {
+          calendarMonth = 11;
+          calendarYear--;
+        }
+        if (calendarMonth > 11) {
+          calendarMonth = 0;
+          calendarYear++;
+        }
+        renderCalendar(globalTasks);
+      }
+
+      function renderCalendar(tasks) {
+        const label = document.getElementById("calendarMonthLabel");
+        const body = document.getElementById("calendarList");
+        if (!label || !body) return;
+
+        if (typeof calendarMonth !== "number") {
+          const today = new Date();
+          calendarMonth = today.getMonth();
+          calendarYear = today.getFullYear();
+        }
+
+        label.textContent =
+          "Tháng " + (calendarMonth + 1) + "/" + calendarYear;
+
+        if (!tasks || tasks.length === 0) {
+          body.innerHTML =
+            '<div class="p-6 text-center text-gray-400 text-sm">Chưa có công việc nào.</div>';
+          return;
+        }
+
+        const groups = {};
+        tasks.forEach((t) => {
+          if (!t.deadline) return;
+          const d = new Date(t.deadline);
+          if (isNaN(d)) return;
+          if (d.getMonth() !== calendarMonth || d.getFullYear() !== calendarYear)
+            return;
+          const day = d.getDate();
+          if (!groups[day]) groups[day] = [];
+          groups[day].push(t);
+        });
+
+        const days = Object.keys(groups)
+          .map((n) => parseInt(n, 10))
+          .sort((a, b) => a - b);
+
+        if (days.length === 0) {
+          body.innerHTML =
+            '<div class="p-6 text-center text-gray-400 text-sm">Không có công việc nào trong tháng này.</div>';
+          return;
+        }
+
+        let html = "";
+        days.forEach((day) => {
+          const dateObj = new Date(calendarYear, calendarMonth, day);
+          const labelDate = dateObj.toLocaleDateString("vi-VN", {
+            weekday: "short",
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+          });
+
+          html += `
+          <div class="p-4 border-b border-gray-100 last:border-0">
+            <div class="flex items-center gap-3 mb-2">
+              <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center">
+                <span class="text-sm font-bold text-red-700">${day}</span>
+              </div>
+              <div>
+                <div class="text-xs font-semibold text-gray-500 uppercase">Ngày</div>
+                <div class="text-sm font-bold text-gray-800">${labelDate}</div>
+                <div class="text-[11px] text-gray-400">${groups[day].length} công việc</div>
+              </div>
+            </div>
+            <div class="space-y-2">`;
+
+          groups[day].forEach((t) => {
+            const status = t.status === "Đã xong" ? "Hoàn thành" : "Đang xử lý";
+            const statusColor =
+              t.status === "Đã xong"
+                ? "bg-emerald-100 text-emerald-700"
+                : "bg-sky-100 text-sky-700";
+
+            html += `
+            <div class="border border-gray-100 rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <div class="font-semibold text-gray-800 text-sm">${t.name || ""}</div>
+                <div class="text-xs text-gray-500">
+                  ${
+                    t.soVB
+                      ? 'Số VB: <span class="font-medium text-gray-700">' +
+                        t.soVB +
+                        "</span> · "
+                      : ""
+                  }
+                  ${
+                    t.coQuan
+                      ? 'Cơ quan: <span class="font-medium text-gray-700">' +
+                        t.coQuan +
+                        "</span>"
+                      : ""
+                  }
+                </div>
+                <div class="text-xs text-gray-500 mt-1">
+                  Người phụ trách: <span class="font-medium text-gray-800">${
+                    t.assignee || ""
+                  }</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-1 rounded-full text-[11px] font-semibold ${statusColor}">
+                  ${status}
+                </span>
+                <button onclick="editItem('${t.id}')"
+                        class="text-red-600 hover:bg-red-50 px-2 py-1 rounded text-xs">
+                  <i class="fa-solid fa-pen"></i> Sửa
+                </button>
+              </div>
+            </div>`;
+          });
+
+          html += "</div></div>";
+        });
+
+        body.innerHTML = html;
+      }
+
+      // ======================= BÁO CÁO / BIỂU ĐỒ =======================
+
+      function renderReport(tasks) {
+        reportData.tasks = tasks || [];
+        initReportFilters();
+        updateStatusChartForCurrentFilter();
+      }
+
+      function initReportFilters() {
+        const scopeSel = document.getElementById("reportScope");
+        const filterSel = document.getElementById("reportFilter");
+        if (!scopeSel || !filterSel) return;
+
+        if (!scopeSel._initialized) {
+          scopeSel._initialized = true;
+          scopeSel.addEventListener("change", onReportFilterChange);
+          filterSel.addEventListener("change", onReportFilterChange);
+        }
+        onReportFilterChange();
+      }
+
+      function onReportFilterChange() {
+        const scopeSel = document.getElementById("reportScope");
+        const filterSel = document.getElementById("reportFilter");
+        if (!scopeSel || !filterSel) return;
+
+        const scope = scopeSel.value;
+        filterSel.innerHTML = "";
+
+        if (scope === "ALL") {
+          filterSel.classList.add("hidden");
+        } else if (scope === "ASSIGNEE") {
+          filterSel.classList.remove("hidden");
+          const setNames = new Set();
+          reportData.tasks.forEach((t) => {
+            if (t.assignee) setNames.add(t.assignee);
+          });
+          Array.from(setNames)
+            .sort()
+            .forEach((name) => {
+              const op = document.createElement("option");
+              op.value = name;
+              op.textContent = name;
+              filterSel.appendChild(op);
+            });
+        } else if (scope === "DEPT") {
+          filterSel.classList.remove("hidden");
+          const deptSet = new Set();
+          globalEmployees.forEach((e) => {
+            if (e[1]) deptSet.add(e[1]);
+          });
+          Array.from(deptSet)
+            .sort()
+            .forEach((dept) => {
+              const op = document.createElement("option");
+              op.value = dept;
+              op.textContent = dept;
+              filterSel.appendChild(op);
+            });
+        }
+
+        updateStatusChartForCurrentFilter();
+      }
+
+      function updateStatusChartForCurrentFilter() {
+        const scopeSel = document.getElementById("reportScope");
+        const filterSel = document.getElementById("reportFilter");
+        if (!scopeSel || !filterSel) return;
+
+        const scope = scopeSel.value;
+        const filter = filterSel.value;
+        let subset = reportData.tasks || [];
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        if (scope === "ASSIGNEE" && filter) {
+          subset = subset.filter((t) => t.assignee === filter);
+        } else if (scope === "DEPT" && filter) {
+          subset = subset.filter((t) => {
+            const info = empMap[t.assignee];
+            const dept = info ? info.dept : "";
+            return dept === filter;
+          });
+        }
+
+        let done = 0,
+          late = 0,
+          urgent = 0,
+          doing = 0;
+        subset.forEach((t) => {
+          const d = t.deadline ? new Date(t.deadline) : null;
+          if (d) d.setHours(0, 0, 0, 0);
+          const days = d
+            ? Math.ceil((d - today) / (1000 * 60 * 60 * 24))
+            : null;
+
+          if (t.status === "Đã xong") done++;
+          else {
+            if (days !== null && days < 0) late++;
+            else if (days !== null && days <= 2) urgent++;
+            else doing++;
+          }
+        });
+
+        const canvas = document.getElementById("statusChart");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+
+        const labels = ["Hoàn thành", "Đang xử lý", "Gần hết hạn", "Quá hạn"];
+        const data = [done, doing, urgent, late];
+
+        if (statusChart) {
+          statusChart.data.datasets[0].data = data;
+          statusChart.update();
+        } else {
+          statusChart = new Chart(ctx, {
+            type: "pie",
+            data: {
+              labels: labels,
+              datasets: [
+                {
+                  data: data,
+                  backgroundColor: ["#10B981", "#0EA5E9", "#FBBF24", "#F97373"],
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              plugins: {
+                legend: {
+                  position: "bottom",
+                  labels: {
+                    font: { size: 11 },
+                  },
+                },
+              },
+            },
+          });
+        }
+      }
+    </script>
+  </body>
+</html>
